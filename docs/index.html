@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recession Radar — a self-updating read on US recession risk</title>
+<meta name="description" content="Live dashboard: yield curve, credit spreads, labor data and an out-of-sample machine-learning model of US recession risk over the next 12 months. Rebuilt daily from FRED.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.plot.ly/plotly-basic-2.35.2.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="masthead">
+  <div class="wrap">
+    <p class="kicker">US macro · rates · credit · machine learning</p>
+    <h1>Recession Radar</h1>
+    <p class="dek">How likely is a US recession over the next twelve months? This page reads the Treasury curve, credit spreads and the labor market, runs an out-of-sample machine-learning model, and rewrites its own conclusions every trading day.</p>
+    <p class="meta" id="meta">Loading data…</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero" aria-labelledby="hero-label">
+    <div class="hero-main">
+      <p class="eyebrow" id="hero-label">Probability of recession within 12 months</p>
+      <p class="hero-num" id="hero-num">–</p>
+      <p class="hero-sub" id="hero-sub"></p>
+    </div>
+    <div class="hero-side" id="hero-side"></div>
+  </section>
+
+  <section class="tiles" id="tiles" aria-label="Key indicators"></section>
+
+  <section class="read" aria-labelledby="read-h">
+    <h2 id="read-h">Today's read</h2>
+    <p class="note">Generated automatically from the latest data on every rebuild; nothing below is hand-edited.</p>
+    <div id="narrative"></div>
+  </section>
+
+  <section aria-labelledby="s1">
+    <p class="num">01</p>
+    <h2 id="s1">The model: recession odds, out of sample</h2>
+    <p>Each January since 1985 the models are re-trained using only data that would have been known at the time, then asked to forecast the following twelve months. The line below is therefore a genuine walk-forward track record, not an in-sample fit. The target is whether any month in the next twelve falls inside an NBER recession, asked only of months when the economy is still expanding.</p>
+    <div class="controls" role="group" aria-label="Series shown">
+      <label><input type="checkbox" data-series="ensemble" checked> Ensemble</label>
+      <label><input type="checkbox" data-series="probit" checked> NY Fed-style probit</label>
+      <label><input type="checkbox" data-series="logit"> Logistic</label>
+      <label><input type="checkbox" data-series="gbm"> Boosted trees</label>
+    </div>
+    <div class="chart tall" id="ch-prob"></div>
+    <p class="caption">Shaded bands are NBER recessions. Probabilities are out of sample for every month shown.</p>
+
+    <div class="grid2">
+      <div>
+        <h3>Scorecard</h3>
+        <div class="seg" role="tablist" aria-label="Evaluation window" id="score-tabs">
+          <button role="tab" data-w="full" aria-selected="true">Full sample</button>
+          <button role="tab" data-w="pre2020" aria-selected="false">1985–2019</button>
+          <button role="tab" data-w="post2020" aria-selected="false">2020 →</button>
+        </div>
+        <table class="data" id="score-table"></table>
+        <p class="caption" id="score-caption"></p>
+      </div>
+      <div>
+        <h3>What's driving today's number</h3>
+        <div class="chart short" id="ch-contrib"></div>
+        <p class="caption">Contribution of each input to the logistic model's log-odds versus an average month (coefficient × z-score). Right of zero raises recession risk.</p>
+      </div>
+    </div>
+
+    <div class="insight" id="insight-model"></div>
+
+    <h3>Stress test the model</h3>
+    <p>Move the inputs to see how the logistic component re-prices risk, or load the actual conditions of a past month to compare today with the run-up to earlier recessions.</p>
+    <div class="presets" id="presets"></div>
+    <div class="stress">
+      <div id="sliders"></div>
+      <div class="stress-out">
+        <p class="eyebrow">Logistic model probability</p>
+        <p class="stress-num" id="stress-num">–</p>
+        <p class="stress-base" id="stress-base"></p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s2">
+    <p class="num">02</p>
+    <h2 id="s2">The Treasury curve today</h2>
+    <p>Constant-maturity Treasury yields, with a Nelson–Siegel curve fitted to today's points. The dashed line is the Nelson–Siegel instantaneous forward curve — what the market implies short rates will be at each horizon, before term premium.</p>
+    <div class="grid2 wide-left">
+      <div class="chart tall" id="ch-curve"></div>
+      <div>
+        <table class="data" id="policy-table"></table>
+        <table class="data" id="ns-table"></table>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s3">
+    <p class="num">03</p>
+    <h2 id="s3">What moves the curve: principal components</h2>
+    <p id="pca-intro"></p>
+    <div class="grid2">
+      <div>
+        <h3>Factor loadings</h3>
+        <div class="chart" id="ch-loadings"></div>
+      </div>
+      <div>
+        <h3>Last month's move, by tenor</h3>
+        <div class="chart" id="ch-move"></div>
+        <p class="caption" id="move-caption"></p>
+      </div>
+    </div>
+    <h3>Factor scores over the PCA window</h3>
+    <div class="chart" id="ch-scores"></div>
+    <p class="caption">Weekly yield levels projected onto the change-based loadings, in basis points relative to the window average.</p>
+  </section>
+
+  <section aria-labelledby="s4">
+    <p class="num">04</p>
+    <h2 id="s4">Inversions and what followed</h2>
+    <p>An inverted curve means investors expect the Fed to cut — usually because they expect a downturn. Below: the two most-watched spreads since 1982, and every 10Y–3M inversion since 1960.</p>
+    <div class="chart tall" id="ch-spreads"></div>
+    <table class="data" id="episodes"></table>
+    <p class="caption">Inversion = monthly 10Y–3M spread below zero for at least three months (gaps of up to three months merged). Lead times in months; negative means the recession had already started.</p>
+  </section>
+
+  <section aria-labelledby="s5">
+    <p class="num">05</p>
+    <h2 id="s5">Credit and risk appetite</h2>
+    <p>Credit spreads measure what investors demand for default risk; they widen early when the cycle turns. The VIX and the Chicago Fed's financial conditions index capture broader risk appetite.</p>
+    <div class="multiples" id="credit-multiples"></div>
+  </section>
+
+  <section aria-labelledby="s6">
+    <p class="num">06</p>
+    <h2 id="s6">The labor market</h2>
+    <p>Recessions are, in the end, labor-market events. The Sahm rule flags a recession when the three-month average unemployment rate rises 0.5 pp above its low of the prior year.</p>
+    <div class="insight"><p><b>Why labor data are not in the model.</b> I tested the Sahm gap, the 12-month change in unemployment and payroll growth as inputs. Once the term and credit spreads are known, each received a near-zero or wrong-signed weight in walk-forward tests: by the time unemployment turns, the recession has usually already begun, and those months are excluded from the forecasting sample. Labor indicators are <i>coincident</i> confirmation signals, so they are shown here as a cross-check, not as a twelve-month predictor.</p></div>
+    <div class="multiples" id="labor-multiples"></div>
+  </section>
+
+  <section aria-labelledby="s7" class="method">
+    <p class="num">07</p>
+    <h2 id="s7">Method, data and caveats</h2>
+    <div class="cols">
+      <div>
+        <h3>Pipeline</h3>
+        <p>A Python script pulls about thirty series from FRED, fits every model and writes one JSON file. A scheduled GitHub Actions job runs it each weekday evening and commits the result, and this static page renders it. No number on the page is typed by hand.</p>
+        <h3>Recession model</h3>
+        <p>Four monthly inputs: the 10Y–3M term spread (monthly average, discount-basis bill), its minimum over the past 18 months (capturing the “re-steepening after inversion” pattern), the Baa–10Y corporate spread, and its six-month change. Labor variables were tested and dropped (see section 06). An L2-regularized logistic regression and a shallow, heavily regularized gradient-boosted tree model (both from scikit-learn) are averaged. The benchmark is the NY Fed's published probit on the term spread, Φ(−0.5333 − 0.6330·spread).</p>
+        <p>Evaluation uses AUC (ranking skill) and the Brier score (calibration). Brier skill is measured against a climatology forecast that always predicts the historical base rate known at the time.</p>
+      </div>
+      <div>
+        <h3>Yield-curve analytics</h3>
+        <p>Nelson–Siegel factors are fitted by least squares on today's eleven CMT yields with the decay parameter chosen by grid search. PCA uses ten years of daily yield changes (3M–30Y). Market-implied policy moves compare the 1- and 2-year NS forward rates with effective fed funds; they include term premium, so treat them as an upper bound on priced hikes or a lower bound on priced cuts.</p>
+        <h3>Caveats</h3>
+        <ul>
+          <li>Model inputs are market prices, which are never revised, so the backtest has no data-revision look-ahead. The recession labels themselves come from NBER, which dates turning points after the fact.</li>
+          <li>NBER dates recessions with a lag of 6–18 months, so the most recent “no recession” labels are provisional.</li>
+          <li>Eight recessions since 1960 is a small sample. Treat probabilities as a disciplined summary of the signals, not a precise forecast.</li>
+          <li>High-yield OAS on FRED covers only the last three years, so it is shown but not used in the model.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b id="author">Jiehe Wu</b> · FINTECH 540 final project · <a href="https://github.com/wujiehe030810-boop/recession-radar" id="repo-link">Source on GitHub</a></p>
+    <p class="note">Data: Federal Reserve Bank of St. Louis (FRED), NBER, ICE BofA, CBOE, Chicago Fed. For education only; not investment advice.</p>
+  </div>
+</footer>
+</body>
+</html>
